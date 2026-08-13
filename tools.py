@@ -1,14 +1,26 @@
-from db_manager import fetch_flight_prices, fetch_unique_source_destination
+from db_manager import fetch_flights_info, run_flight_query_db
 import json
-from config import client, MODEL_NAME
+import io
+import csv
 
 def tool_loader(tool_calls):
     for tool_call in tool_calls:
-        if tool_call.function.name == "get_ticket_prices":
+        if tool_call.function.name == "get_tickets_info":
             arguments = json.loads(tool_call.function.arguments)
             source = arguments.get("source").lower()
             destination = arguments.get("destination").lower()
-            result = get_ticket_prices(source, destination)
+            max_stops = arguments.get("max_stops")
+            result = get_tickets_info(source, destination, max_stops)
+            tool_message = {
+                "role": "tool",
+                "content": result,
+                "tool_call_id": tool_call.id
+            }
+            return tool_message
+        elif tool_call.function.name == "run_flight_query":
+            arguments = json.loads(tool_call.function.arguments)
+            sql_query = arguments.get("sql_query")
+            result = run_flight_query(sql_query)
             tool_message = {
                 "role": "tool",
                 "content": result,
@@ -16,31 +28,59 @@ def tool_loader(tool_calls):
             }
             return tool_message
 
-def get_ticket_prices(source, destination):
-    "Get ticket prices from the database based on source and destination."
-    flight_prices = fetch_flight_prices(source, destination)
 
-    if not flight_prices:
-        return "No ticket prices found for the given source and destination."
+def run_flight_query(sql_query):
+    "Run a sql query against the airline_flight_prices to fetch the required information based on the given query."
+    if not sql_query.strip().lower().startswith("select"):
+        return "invalid query. Only SELECT queries are allowed"
+
+    forbidden_keywords = ["insert", "update", "delete", "drop", "alter", "attach", "pragma"]
+    if any(keyword in sql_query.lower() for keyword in forbidden_keywords):
+        return "Query contains disallowed operations."
+
+    flight_info_list = run_flight_query_db(sql_query)
+    if not flight_info_list:
+        return "No results found for the given query."
     
-    formatted_prices = "\n".join([f"Airline: {row[0]} | Price: {row[1]}" for row in flight_prices])
-    return formatted_prices
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=flight_info_list[0].keys())
+    writer.writeheader()
+    writer.writerows(flight_info_list)
+    return output.getvalue()
 
 
-# ticket_prices schema for OpenRouter API
-ticket_prices = {
-    "name": "get_ticket_prices",
-    "description": "get ticket prices based on source and destination",
+def get_tickets_info(source, destination, max_stops=None):
+    "Get ticket prices from the database based on source and destination."
+    flight_info_list = fetch_flights_info(source, destination, max_stops)
+
+    if not flight_info_list:
+        return "No ticket prices found for the given source and destination."
+
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=flight_info_list[0].keys())
+    writer.writeheader()
+    writer.writerows(flight_info_list)
+    return output.getvalue()
+
+
+# ticket_info schema for OpenRouter API
+ticket_info = {
+    "name": "get_tickets_info",
+    "description": "get ticket information based on source and destination",
     "parameters": {
         "type": "object",
         "properties": {
             "source": {
                 "type": "string",
-                "description": "The Source city of the flight"
+                "description": "The Source city of the flight which customer wants to travel from in lower case"
             },
             "destination": {
                 "type": "string",
-                "description": "The Destination city of the flight"
+                "description": "The Destination city of the flight which customer wants to travel to in lower case"
+            },
+            "max_stops": {
+                "type": "integer",
+                "description": "The maximum number of flight stops allowed for the flight search"
             }
         },
         "required": ["source", "destination"],
@@ -48,5 +88,20 @@ ticket_prices = {
     }
 }
 
+# run query schema 
+run_flight_query_schema = {
+    "name": "run_flight_query",
+    "description": "Run a SQL query against the flights table to answer flexible questions about price, stops, duration, or airline. the source and destination should always be in lower case.",
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "sql_query": {
+                "type": "string",
+                "description": "A SELECT query against the airline_flight_prices table. Columns: Airline, Source, Destination, Total_Stops, Price, Departure_Hour, Departure_Minute, Duration_Hour, Duration_Minute"
+            }
+        }
+    }
+}
 
-tools = [{"type": "function", "function": ticket_prices}]
+
+tools = [{"type": "function", "function": ticket_info}, {"type": "function", "function": run_flight_query_schema}]

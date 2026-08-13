@@ -4,8 +4,8 @@ import gradio as gr
 
 
 system_prompt = """
-You are an AI assistant for the company AiroAI that helps customers find the best flight ticket prices based on their source and destination.
-respond with curtosy, precisely and with short answers. If you dont know the answer say so.
+You are an AI assistant for the company AiroAI that helps customers find the best flight ticket prices, number of stops, departure time and duration based on the given source and destination and optionally number of stops.
+respond with curtosy, precisely and with short answers. If you dont know the answer clearly say so.
 """
 
 def chat(message, history):
