@@ -1,7 +1,11 @@
-import sqlite3
 from config import DB_PATH
+import sqlite3
+import logging
 
-def fetch_flights_info(source, destination, max_stops=None) -> list:
+
+logger = logging.getLogger(__name__)
+
+def fetch_flights_info(source, destination, max_stops=None, session_id=None) -> list:
     "Fetch flight information from the database based on source, destination and maximum stops."
 
     with sqlite3.connect(DB_PATH) as conn:
@@ -16,10 +20,10 @@ def fetch_flights_info(source, destination, max_stops=None) -> list:
         responses = cursor.fetchall()
         columns = [desc[0] for desc in cursor.description]
         flight_info_list = [dict(zip(columns, row)) for row in responses]
-        #print(flight_info_list)
+        logger.debug(f"[{session_id}] | Fetched flight information: %s", flight_info_list)
     return flight_info_list
 
-def run_flight_query_db(sql_query) -> list:
+def run_flight_query_db(sql_query, session_id=None) -> list:
 
     with sqlite3.connect(DB_PATH) as conn:
         cursor = conn.cursor()
@@ -29,5 +33,5 @@ def run_flight_query_db(sql_query) -> list:
         responses = cursor.fetchall()
         columns = [desc[0] for desc in cursor.description]
         flight_info_list = [dict(zip(columns, row)) for row in responses]
-        #print(flight_info_list)
+        logger.debug(f"[{session_id}] | Fetched flight information from custom query: %s", flight_info_list)
         return flight_info_list
