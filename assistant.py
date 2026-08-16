@@ -17,7 +17,7 @@ def chat(message, history, request: gr.Request):
 
     messages = [{"role": "system", "content": system_prompt}] + history + [{"role": "user", "content": message}]
     logger.info(f"[{session_id}] | messages is set for the chat completions API call")
-    logger.info(f"[{session_id}] | Calling the chat completions API with system, history and user message - {message} and tools - {tools.tools}")
+    logger.info(f"[{session_id}] | Calling the chat completions API with system, history and user message - {message} and tools - {[tool["function"]["name"] for tool in tools.tools]}")
     response = client.chat.completions.create(model=MODEL_NAME, messages=messages, tools=tools.tools)
     logger.debug(f"[{session_id}] | Response from chat completions API: %s", response)
     while response.choices[0].finish_reason == "tool_calls":
